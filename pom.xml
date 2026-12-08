@@ -7,7 +7,7 @@
 
     <groupId>io.github.begdebekir</groupId>
     <artifactId>takeoverwatch</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
     <name>TakeoverWatch</name>
     <description>Subdomain takeover detection (CNAME + fingerprints)</description>

@@ -2,7 +2,7 @@
 
 # TakeoverWatch
 
-**Subdomain takeover detection inside Burp: CNAME chains, dangling records and unclaimed-service fingerprints for 35 providers.**
+**Subdomain takeover detection inside Burp: CNAME chains, dangling records and unclaimed-service fingerprints for 45 providers.**
 
 [![build](https://github.com/BegdeBekir/TakeoverWatch/actions/workflows/build.yml/badge.svg)](https://github.com/BegdeBekir/TakeoverWatch/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/BegdeBekir/TakeoverWatch?label=release&color=orange)](https://github.com/BegdeBekir/TakeoverWatch/releases/latest)
@@ -17,12 +17,12 @@
 ---
 
 TakeoverWatch checks every host you touch for **subdomain takeover**: it follows the DNS **CNAME chain**, recognises
-records pointing to **35 takeover-prone services**, detects **dangling (NXDOMAIN) targets**, and matches the provider's
+records pointing to **45 takeover-prone services**, detects **dangling (NXDOMAIN) targets**, and matches the provider's
 "unclaimed resource" page. Hosts are checked automatically as they appear in Proxy, or in bulk from a pasted list.
 
 ## Features
 
-- **35 services**: AWS S3, Google Cloud Storage, GitHub Pages, Heroku, Microsoft Azure (App Service, Traffic Manager, Blob, CDN, Front Door …), Shopify, Fastly, Ghost, Pantheon, Tumblr, WordPress.com, Zendesk, Surge.sh, Bitbucket, Netlify, Vercel, ReadMe, Webflow, Help Scout, Unbounce, Strikingly, Cargo, Agile CRM, Elastic Beanstalk, Kinsta, LaunchRock, ngrok, Smartling, Uberflip, YouTrack, Short.io, Canny, Gemfury, Frontify, Worksites.
+- **45 services**: AWS S3, Google Cloud Storage, GitHub Pages, Heroku, Microsoft Azure (App Service, Traffic Manager, Blob, CDN, Front Door …), Shopify, Fastly, Ghost, Pantheon, Tumblr, WordPress.com, Zendesk, Surge.sh, Bitbucket, Netlify, Vercel, ReadMe, Webflow, Help Scout, Unbounce, Strikingly, Cargo, Agile CRM, Elastic Beanstalk, Kinsta, LaunchRock, ngrok, Smartling, Uberflip, YouTrack, Short.io, Canny, Gemfury, Frontify, Worksites.
 - **Real DNS resolution** of the full CNAME chain (system resolver or a DNS server of your choice, e.g. `1.1.1.1`).
 - **NXDOMAIN-hijack proof**: many ISP / corporate resolvers answer non-existent names with an ad or search page, which hides dangling records.
   TakeoverWatch detects this automatically and falls back to public resolvers (1.1.1.1, 8.8.8.8, 9.9.9.9), logging a warning once.
@@ -32,6 +32,7 @@ records pointing to **35 takeover-prone services**, detects **dangling (NXDOMAIN
   - `POTENTIAL` — provider CNAME only, or a dangling CNAME to an unknown service
 - **Automatic** checking of new Proxy hosts, **bulk** host list, context menu for selected hosts or the **entire site map**.
 - Passive scanner check on unclaimed-resource pages.
+- **10 new services in 1.2**: Pingdom, Read the Docs, Teamwork, Hatena Blog, Intercom, Help Juice, Helprace, SmartJobBoard, Campaign Monitor and Discourse.
 
 ## How it works
 

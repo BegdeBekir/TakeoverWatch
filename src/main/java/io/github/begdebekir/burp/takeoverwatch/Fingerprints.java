@@ -58,7 +58,17 @@ public final class Fingerprints {
             s("Canny", List.of("canny.io"), "Company Not Found|There is no such company\\. Did you enter the right URL\\?", false, false),
             s("Gemfury", List.of("furyns.com"), "404: This page could not be found\\.", true, false),
             s("Frontify", List.of("frontify.com"), "404 - Page Not Found|Oops… looks like you got lost", true, false),
-            s("Worksites", List.of("worksites.net"), "Hello! Sorry, but the website you&rsquo;re looking for doesn&rsquo;t exist\\.", false, false));
+            s("Worksites", List.of("worksites.net"), "Hello! Sorry, but the website you&rsquo;re looking for doesn&rsquo;t exist\\.", false, false),
+            s("Pingdom", List.of("stats.pingdom.com"), "Sorry, couldn&#8217;t find the status page|Sorry, couldn't find the status page", false, false),
+            s("Read the Docs", List.of("readthedocs.io"), "is unknown to Read the Docs", false, false),
+            s("Teamwork", List.of("teamwork.com"), "Oops - We didn't find your site\\.", false, false),
+            s("Hatena Blog", List.of("hatenablog.com"), "404 Blog is not found", false, false),
+            s("Intercom", List.of("custom.intercom.help"), "Uh oh\\. That page doesn't exist\\.", true, false),
+            s("Help Juice", List.of("helpjuice.com"), "We could not find what you're looking for\\.", true, false),
+            s("Helprace", List.of("helprace.com"), "HTTP_HOST not found", false, false),
+            s("SmartJobBoard", List.of("smartjobboard.com"), "This job board website is either expired or its domain name is invalid\\.", false, false),
+            s("Campaign Monitor", List.of("createsend.com"), "Trying to access your account\\?", true, false),
+            s("Discourse", List.of("trydiscourse.com"), null, false, true));
 
     /** Service whose CNAME suffix matches (null if none). */
     public static Service byCname(String cname) {

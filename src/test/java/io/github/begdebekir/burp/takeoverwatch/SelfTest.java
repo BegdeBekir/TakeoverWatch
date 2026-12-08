@@ -27,7 +27,10 @@ public class SelfTest {
         T.eq("CNAME only = POTENTIAL", Fingerprints.Verdict.POTENTIAL, Fingerprints.verdict(gh, false, null));
         T.eq("nothing = NONE", Fingerprints.Verdict.NONE, Fingerprints.verdict(null, false, null));
         T.check("localhost resolves", Dns.resolves("localhost"));
-        T.check("35 services", Fingerprints.SERVICES.size() >= 35);
+        T.check("45 services", Fingerprints.SERVICES.size() >= 45);
+        T.check("Read the Docs by CNAME", Fingerprints.byCname("docs.readthedocs.io.") != null && Fingerprints.byCname("docs.readthedocs.io.").name().equals("Read the Docs"));
+        T.check("Intercom body needs CNAME", Fingerprints.byBody("Uh oh. That page doesn't exist.", null) == null);
+        T.check("Discourse dangling CNAME = vulnerable", Fingerprints.verdict(Fingerprints.byCname("forum.trydiscourse.com"), true, null) == Fingerprints.Verdict.VULNERABLE);
         T.eq("provider url: system", "dns:", Dns.providerUrl(""));
         T.eq("provider url: list", "dns://1.1.1.1 dns://8.8.8.8", Dns.providerUrl(" 1.1.1.1, 8.8.8.8 "));
         T.check("public fallback resolvers configured", Dns.providerUrl(Dns.PUBLIC).split(" ").length == 3);
