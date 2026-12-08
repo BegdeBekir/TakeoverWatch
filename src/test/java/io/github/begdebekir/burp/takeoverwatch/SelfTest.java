@@ -1,6 +1,6 @@
-package com.begdebekir.burp.takeoverwatch;
+package io.github.begdebekir.burp.takeoverwatch;
 
-import com.begdebekir.burp.test.T;
+import io.github.begdebekir.burp.test.T;
 
 public class SelfTest {
     public static void main(String[] args) {
@@ -28,6 +28,9 @@ public class SelfTest {
         T.eq("nothing = NONE", Fingerprints.Verdict.NONE, Fingerprints.verdict(null, false, null));
         T.check("localhost resolves", Dns.resolves("localhost"));
         T.check("35 services", Fingerprints.SERVICES.size() >= 35);
+        T.eq("provider url: system", "dns:", Dns.providerUrl(""));
+        T.eq("provider url: list", "dns://1.1.1.1 dns://8.8.8.8", Dns.providerUrl(" 1.1.1.1, 8.8.8.8 "));
+        T.check("public fallback resolvers configured", Dns.providerUrl(Dns.PUBLIC).split(" ").length == 3);
         T.done();
     }
 }

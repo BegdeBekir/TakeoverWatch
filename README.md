@@ -24,6 +24,8 @@ records pointing to **35 takeover-prone services**, detects **dangling (NXDOMAIN
 
 - **35 services**: AWS S3, Google Cloud Storage, GitHub Pages, Heroku, Microsoft Azure (App Service, Traffic Manager, Blob, CDN, Front Door …), Shopify, Fastly, Ghost, Pantheon, Tumblr, WordPress.com, Zendesk, Surge.sh, Bitbucket, Netlify, Vercel, ReadMe, Webflow, Help Scout, Unbounce, Strikingly, Cargo, Agile CRM, Elastic Beanstalk, Kinsta, LaunchRock, ngrok, Smartling, Uberflip, YouTrack, Short.io, Canny, Gemfury, Frontify, Worksites.
 - **Real DNS resolution** of the full CNAME chain (system resolver or a DNS server of your choice, e.g. `1.1.1.1`).
+- **NXDOMAIN-hijack proof**: many ISP / corporate resolvers answer non-existent names with an ad or search page, which hides dangling records.
+  TakeoverWatch detects this automatically and falls back to public resolvers (1.1.1.1, 8.8.8.8, 9.9.9.9), logging a warning once.
 - **Verdicts**:
   - `VULNERABLE` — provider CNAME **and** (unclaimed page **or** NXDOMAIN target)
   - `LIKELY` — unclaimed page without a matching CNAME
@@ -101,16 +103,30 @@ cd TakeoverWatch
 .\build.ps1         # Windows PowerShell
 ```
 
+### Maven / IntelliJ IDEA
+
+The repository is a standard Maven project (`pom.xml`), so it opens directly in **IntelliJ IDEA**, Eclipse or VS Code:
+*File → Open →* select the cloned folder. The Montoya API is a `provided` dependency — compiled against, never bundled.
+
+```bash
+mvn package         # compiles, runs the self-tests, writes target/TakeoverWatch.jar
+mvn package -DskipTests
+```
+
+The Java package is `io.github.begdebekir.burp.takeoverwatch` (reverse-DNS of the author's GitHub Pages domain), so it never clashes with
+other extensions loaded in the same Burp instance.
+
 The detection logic lives in plain Java classes that are covered by `src/test/java/.../SelfTest.java`; the same tests run in
 [GitHub Actions](https://github.com/BegdeBekir/TakeoverWatch/actions) on every push.
 
 ### Project layout
 
 ```
-src/main/java/com/begdebekir/burp/takeoverwatch/    extension + detection logic
-src/main/java/com/begdebekir/burp/common/   shared helpers (results table, issues, HTTP, similarity, JSON)
+src/main/java/io/github/begdebekir/burp/takeoverwatch/    extension + detection logic
+src/main/java/io/github/begdebekir/burp/common/   shared helpers (results table, issues, HTTP, similarity, JSON)
 src/test/java/                               dependency-free self-tests
-build.sh / build.ps1                         one-command build
+pom.xml                                      Maven build (IDE import, `mvn package`)
+build.sh / build.ps1                         one-command build without Maven
 ```
 
 ## Part of the Burp extension arsenal

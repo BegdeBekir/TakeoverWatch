@@ -1,4 +1,4 @@
-package com.begdebekir.burp.takeoverwatch;
+package io.github.begdebekir.burp.takeoverwatch;
 
 import burp.api.montoya.BurpExtension;
 import burp.api.montoya.MontoyaApi;
@@ -19,12 +19,12 @@ import burp.api.montoya.scanner.scancheck.PassiveScanCheck;
 import burp.api.montoya.scanner.scancheck.ScanCheckType;
 import burp.api.montoya.ui.contextmenu.ContextMenuEvent;
 import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
-import com.begdebekir.burp.common.Issues;
-import com.begdebekir.burp.common.Net;
-import com.begdebekir.burp.common.ResultsTable;
-import com.begdebekir.burp.common.Text;
-import com.begdebekir.burp.common.Ui;
-import com.begdebekir.burp.common.Workers;
+import io.github.begdebekir.burp.common.Issues;
+import io.github.begdebekir.burp.common.Net;
+import io.github.begdebekir.burp.common.ResultsTable;
+import io.github.begdebekir.burp.common.Text;
+import io.github.begdebekir.burp.common.Ui;
+import io.github.begdebekir.burp.common.Workers;
 
 import javax.swing.*;
 import java.awt.*;
@@ -51,6 +51,7 @@ public class TakeoverWatchExtension implements BurpExtension {
     private JTextField dnsServer;
     private JTextArea hostList;
     private final Set<String> checked = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.atomic.AtomicBoolean warnedHijack = new java.util.concurrent.atomic.AtomicBoolean();
     private final AtomicInteger n = new AtomicInteger();
 
     @Override
@@ -111,13 +112,17 @@ public class TakeoverWatchExtension implements BurpExtension {
             cnameService = Fingerprints.byCname(c);
             if (cnameService != null) break;
         }
+        String server = dnsServer == null ? "" : dnsServer.getText();
+        boolean hostResolves = Dns.resolves(host, server);
+        if (Dns.systemResolverHijacks() && warnedHijack.compareAndSet(false, true))
+            api.logging().logToOutput("TakeoverWatch: the system DNS resolver answers non-existent names (NXDOMAIN hijacking); using public resolvers " + Dns.PUBLIC + " instead.");
         HttpRequestResponse rr = response;
-        if (rr == null && Dns.resolves(host)) {
+        if (rr == null && hostResolves) {
             rr = Net.send(api, HttpRequest.httpRequestFromUrl("https://" + host + "/"));
             if (rr == null) rr = Net.send(api, HttpRequest.httpRequestFromUrl("http://" + host + "/"));
         }
         Fingerprints.Service bodyService = rr == null ? null : Fingerprints.byBody(rr.response().bodyToString(), cnameService);
-        boolean hostNx = !Dns.resolves(host);
+        boolean hostNx = !hostResolves;
         boolean danglingUnknown = cnameService == null && !dns.cnameChain().isEmpty() && dns.finalTargetNxdomain();
         Fingerprints.Verdict v = Fingerprints.verdict(cnameService, dns.finalTargetNxdomain(), bodyService);
         if (v == Fingerprints.Verdict.NONE && danglingUnknown) v = Fingerprints.Verdict.POTENTIAL;
@@ -134,7 +139,7 @@ public class TakeoverWatchExtension implements BurpExtension {
                     dns.cnameChain().isEmpty() ? "-" : dns.finalTargetNxdomain() ? "YES" : "no",
                     bodyService == null ? "-" : bodyService.name(), v.name()}, c, "Response", rr);
         }
-        if (v != Fingerprints.Verdict.NONE && rr != null) report(rr, host, dns, cnameService, bodyService, v);
+        if (v != Fingerprints.Verdict.NONE) report(rr, host, dns, cnameService, bodyService, v);
     }
 
     private void report(HttpRequestResponse rr, String host, Dns.Result dns, Fingerprints.Service cnameService,
@@ -157,10 +162,11 @@ public class TakeoverWatchExtension implements BurpExtension {
         AuditIssueSeverity sev = v == Fingerprints.Verdict.VULNERABLE ? AuditIssueSeverity.HIGH
                 : v == Fingerprints.Verdict.LIKELY ? AuditIssueSeverity.MEDIUM : AuditIssueSeverity.INFORMATION;
         AuditIssueConfidence conf = v == Fingerprints.Verdict.VULNERABLE ? AuditIssueConfidence.FIRM : AuditIssueConfidence.TENTATIVE;
-        return Issues.issue("Subdomain takeover " + (v == Fingerprints.Verdict.VULNERABLE ? "" : "candidate ") + "(" + claim + ")",
-                Issues.ul(facts) + "To confirm, try to register the same resource name on " + Text.html(claim)
-                        + " (bucket, app, page…) — only with authorisation, and release it afterwards.",
-                FIX, BG, rr, sev, conf, bodyService != null && bodyService.body() != null ? markBody(rr, bodyService) : rr);
+        String name = "Subdomain takeover " + (v == Fingerprints.Verdict.VULNERABLE ? "" : "candidate ") + "(" + claim + ")";
+        String detail = Issues.ul(facts) + "To confirm, try to register the same resource name on " + Text.html(claim)
+                + " (bucket, app, page…) — only with authorisation, and release it afterwards.";
+        if (rr == null) return Issues.issue(name, detail, FIX, BG, "https://" + host + "/", sev, conf);
+        return Issues.issue(name, detail, FIX, BG, rr, sev, conf, bodyService != null && bodyService.body() != null ? markBody(rr, bodyService) : rr);
     }
 
     static HttpRequestResponse markBody(HttpRequestResponse rr, Fingerprints.Service s) {
