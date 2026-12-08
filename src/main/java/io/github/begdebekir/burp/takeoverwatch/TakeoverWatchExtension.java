@@ -87,6 +87,7 @@ public class TakeoverWatchExtension implements BurpExtension {
         });
         table = new ResultsTable(api, new String[]{"#", "Host", "CNAME chain", "Service", "Target NXDOMAIN", "Unclaimed page", "Verdict"},
                 new Class<?>[]{Integer.class, String.class, String.class, String.class, String.class, String.class, String.class});
+        table.persistIn("table");
         table.setColumnWidths(40, 240, 360, 140, 110, 140, 100);
         JPanel top = new JPanel(new BorderLayout());
         top.add(Ui.header("TakeoverWatch — subdomain takeover detector",
