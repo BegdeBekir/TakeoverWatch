@@ -230,11 +230,12 @@ public class TakeoverWatchExtension implements BurpExtension {
                 it.addActionListener(e -> hosts.forEach(h -> Workers.run(api, pool, () -> check(h, null, true))));
                 items.add(it);
             }
-            JMenuItem all = new JMenuItem("TakeoverWatch: check every host in the site map");
+            JMenuItem all = new JMenuItem("TakeoverWatch: check every in-scope host in the site map");
             all.addActionListener(e -> Workers.run(api, pool, () -> {
                 Set<String> hs = new LinkedHashSet<>();
-                for (HttpRequestResponse rr : api.siteMap().requestResponses()) hs.add(rr.request().httpService().host().toLowerCase());
-                api.logging().logToOutput("TakeoverWatch: checking " + hs.size() + " site map hosts.");
+                for (HttpRequestResponse rr : api.siteMap().requestResponses(node -> api.scope().isInScope(node.url()))) hs.add(rr.request().httpService().host().toLowerCase());
+                api.logging().logToOutput("TakeoverWatch: checking " + hs.size() + " in-scope site map hosts"
+                        + (hs.isEmpty() ? " (add the target to Target → Scope first)." : "."));
                 hs.forEach(h -> Workers.run(api, pool, () -> check(h, null, true)));
             }));
             items.add(all);
