@@ -32,6 +32,7 @@ records pointing to **45 takeover-prone services**, detects **dangling (NXDOMAIN
   - `POTENTIAL` — provider CNAME only, or a dangling CNAME to an unknown service
 - **Automatic** checking of new Proxy hosts, **bulk** host list, context menu for selected hosts or every **in-scope host in the site map**.
 - Passive scanner check on unclaimed-resource pages.
+- **Broken link hijacking** (new in 1.4): pages and scripts often load resources from S3 / GCS buckets, Azure Blob, GitHub Pages, Heroku and other takeover-prone services. TakeoverWatch extracts those references from proxied responses (path-style bucket URLs included), checks each resource once (NXDOMAIN, or the provider's *unclaimed* page) and lists hijackable ones in the *Hijackable references* tab. A `<script>`, frame or stylesheet reference is **High** — whoever claims the bucket runs JavaScript on the page — a link or image is **Medium**.
 - **10 new services in 1.2**: Pingdom, Read the Docs, Teamwork, Hatena Blog, Intercom, Help Juice, Helprace, SmartJobBoard, Campaign Monitor and Discourse.
 - **Reports & saved results** (new in 1.2.1): *Export report…* writes an HTML or Markdown report with the request/response evidence of every finding, and the results tables are saved in the Burp project file, so they are still there after a restart.
 
@@ -42,6 +43,7 @@ The Anonymous Cloud, Configuration and Subdomain Takeover Scanner covers takeove
 - **Full CNAME-chain resolution** with **NXDOMAIN-hijack detection** — many ISP and corporate resolvers hide dangling records.
 - **45 service fingerprints** with *vulnerable / likely / potential* verdicts.
 - Automatic checks of new Proxy hosts, bulk host lists and the in-scope site map.
+- **Broken link hijacking**: unclaimed buckets and pages that the application's own pages load or link to.
 
 ## How it works
 
@@ -68,6 +70,7 @@ fingerprints (e.g. "Repository not found") only count when the CNAME confirms th
 - Keep **Check every new host seen in Proxy** on and browse / spider the target.
 - Paste a subdomain list (e.g. from your recon tools) into **Hosts to check** → **Check these hosts**.
 - Right-click → **TakeoverWatch: check host(s)** or **check every in-scope host in the site map**.
+- Right-click responses → **TakeoverWatch: check third-party resources referenced by selected response(s)** for broken link hijacking.
 
 ## Settings
 
@@ -76,6 +79,7 @@ fingerprints (e.g. "Repository not found") only count when the CNAME confirms th
 | Check every new host seen in Proxy | Automatic mode |
 | In-scope only | Only scope hosts in automatic mode |
 | DNS server | Empty = system resolver, or an IP such as `1.1.1.1` |
+| Check third-party buckets / pages referenced by proxied pages | Broken link hijacking check, one request per referenced resource (default on) |
 
 Settings are stored with Burp's extension preferences and survive restarts.
 
@@ -85,6 +89,7 @@ Settings are stored with Burp's extension preferences and survive restarts.
 |---|---|
 | Subdomain takeover (*service*) | High (Firm) |
 | Subdomain takeover candidate (*service*) | Medium / Info |
+| Broken link hijacking: unclaimed *service* resource referenced | High (script / frame) / Medium (link / media) |
 
 Every issue includes a full description, remediation advice and highlighted request/response evidence.
 
@@ -92,9 +97,10 @@ Every issue includes a full description, remediation advice and highlighted requ
 
 | Capability | Professional | Community |
 |---|:---:|:---:|
-| TakeoverWatch tab, context menu, results table | ✅ | ✅ |
-| Automatic (Proxy-driven) analysis | ✅ | ✅ |
-| Scanner checks & issues in the Dashboard / Target tab | ✅ | — |
+| TakeoverWatch tab and context-menu actions | ✅ | ✅ |
+| Automatic analysis of Proxy traffic (checks new hosts and referenced third-party resources) | ✅ | ✅ |
+| Passive scan check (unclaimed-resource pages) | ✅ | — |
+| Issues in the Dashboard / Target tab | ✅ | — |
 
 Every results table has **Export report…** (an HTML or Markdown report with the request/response evidence of each finding) and *Export CSV*. Results are also saved in the Burp project file and restored when Burp or the extension restarts (Community edition only has temporary projects, so export a report to keep them).
 

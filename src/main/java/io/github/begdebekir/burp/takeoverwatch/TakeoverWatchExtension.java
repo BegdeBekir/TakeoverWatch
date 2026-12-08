@@ -46,7 +46,11 @@ public class TakeoverWatchExtension implements BurpExtension {
     private MontoyaApi api;
     private ExecutorService pool;
     private ResultsTable table;
+    private ResultsTable refs;
     private JCheckBox auto;
+    private JCheckBox checkRefs;
+    private final Set<String> checkedRefs = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger nr = new AtomicInteger();
     private JCheckBox scopeOnly;
     private JTextField dnsServer;
     private JTextArea hostList;
@@ -89,15 +93,25 @@ public class TakeoverWatchExtension implements BurpExtension {
                 new Class<?>[]{Integer.class, String.class, String.class, String.class, String.class, String.class, String.class});
         table.persistIn("table");
         table.setColumnWidths(40, 240, 360, 140, 110, 140, 100);
+        checkRefs = new JCheckBox("Check third-party buckets / pages referenced by proxied pages (one request per resource)", Ui.prefBool(api, "tw.refs", true));
+        checkRefs.setToolTipText("Finds S3 / GCS / Azure Blob buckets, GitHub Pages, Heroku… resources that in-scope pages load or link to, and checks whether they still exist (broken link hijacking).");
+        checkRefs.addActionListener(e -> Ui.savePrefBool(api, "tw.refs", checkRefs.isSelected()));
+        refs = new ResultsTable(api, new String[]{"#", "Referenced resource", "Service", "Loaded as", "Found on", "Evidence", "Verdict"},
+                new Class<?>[]{Integer.class, String.class, String.class, String.class, String.class, String.class, String.class});
+        refs.persistIn("refs");
+        refs.setColumnWidths(40, 320, 140, 110, 300, 200, 100);
         JPanel top = new JPanel(new BorderLayout());
         top.add(Ui.header("TakeoverWatch — subdomain takeover detector",
                 "Follows each host's CNAME chain, flags records that point to " + Fingerprints.SERVICES.size()
                         + " takeover-prone services, detects dangling (NXDOMAIN) targets and \"unclaimed resource\" pages. Paste a subdomain list below to bulk-check."), BorderLayout.NORTH);
-        top.add(Ui.stack(Ui.row(auto, scopeOnly, new JLabel("DNS server:"), dnsServer),
+        top.add(Ui.stack(Ui.row(auto, scopeOnly, new JLabel("DNS server:"), dnsServer), Ui.row(checkRefs),
                 Ui.titled("Hosts to check (one per line)", Ui.scroll(hostList)), Ui.row(check)), BorderLayout.SOUTH);
         JPanel root = new JPanel(new BorderLayout());
         root.add(top, BorderLayout.NORTH);
-        root.add(table, BorderLayout.CENTER);
+        JTabbedPane results = new JTabbedPane();
+        results.addTab("Subdomains", table);
+        results.addTab("Hijackable references", refs);
+        root.add(results, BorderLayout.CENTER);
         return root;
     }
 
@@ -175,6 +189,73 @@ public class TakeoverWatchExtension implements BurpExtension {
         return m.find() ? Issues.markResponse(rr, m.group()) : rr;
     }
 
+    // -------------------------------------------------------------- broken link hijacking
+
+    /** Checks every takeover-prone third-party resource a page references; returns the number of hijackable ones. */
+    int checkReferences(HttpRequestResponse page) {
+        if (!Net.ok(page)) return 0;
+        String body = page.response().bodyToString();
+        if (body.length() > 3_000_000) return 0;
+        int found = 0;
+        for (References.Ref ref : References.find(body, page.request().httpService().host())) {
+            if (!checkedRefs.add(ref.resource())) continue;
+            if (checkReference(ref, page)) found++;
+        }
+        return found;
+    }
+
+    boolean checkReference(References.Ref ref, HttpRequestResponse page) {
+        String server = dnsServer == null ? "" : dnsServer.getText();
+        boolean resolves = Dns.resolves(ref.host(), server);
+        HttpRequestResponse probe = null;
+        Fingerprints.Service unclaimed = null;
+        Fingerprints.Verdict v = Fingerprints.Verdict.NONE;
+        String evidence;
+        if (!resolves) {
+            v = ref.service().nxdomain() ? Fingerprints.Verdict.VULNERABLE : Fingerprints.Verdict.LIKELY;
+            evidence = "host does not resolve (NXDOMAIN)";
+        } else {
+            probe = Net.send(api, HttpRequest.httpRequestFromUrl(ref.probeUrl()));
+            if (probe != null && probe.response() != null) {
+                String pb = probe.response().bodyToString();
+                unclaimed = ref.service().body() != null && ref.service().body().matcher(pb).find() ? ref.service() : Fingerprints.byBody(pb, ref.service());
+            }
+            if (unclaimed != null) v = Fingerprints.Verdict.VULNERABLE;
+            evidence = unclaimed != null ? "\"unclaimed\" page of " + unclaimed.name() : probe == null ? "no response" : "exists (HTTP " + probe.response().statusCode() + ")";
+        }
+        if (v == Fingerprints.Verdict.NONE) return false;
+        java.util.LinkedHashMap<String, HttpRequestResponse> msgs = new java.util.LinkedHashMap<>();
+        msgs.put("Page", Issues.markResponse(page, ref.url()));
+        if (probe != null) msgs.put("Probe", probe);
+        if (refs != null) refs.add(new Object[]{nr.incrementAndGet(), ref.resource(), ref.service().name(), ref.executable() ? "script / frame" : "link / media",
+                        Text.truncate(page.request().url(), 200), evidence, v.name()},
+                v == Fingerprints.Verdict.VULNERABLE ? ResultsTable.RED : ResultsTable.ORANGE, msgs);
+        try {
+            api.siteMap().add(referenceIssue(ref, page, probe, evidence, v));
+        } catch (Exception ignored) {
+            // Community edition
+        }
+        return true;
+    }
+
+    static AuditIssue referenceIssue(References.Ref ref, HttpRequestResponse page, HttpRequestResponse probe, String evidence, Fingerprints.Verdict v) {
+        boolean vuln = v == Fingerprints.Verdict.VULNERABLE;
+        AuditIssueSeverity sev = ref.executable() ? AuditIssueSeverity.HIGH : AuditIssueSeverity.MEDIUM;
+        if (!vuln) sev = AuditIssueSeverity.LOW;
+        String detail = "This page references " + Issues.code(Text.truncate(ref.url(), 200)) + ", a <b>" + Text.html(ref.service().name())
+                + "</b> resource (" + Issues.code(ref.resource()) + ") that " + (vuln ? "no longer exists" : "may no longer exist") + ": " + Text.html(evidence) + ".<br>"
+                + (ref.executable()
+                ? "The page <b>executes or embeds</b> it (script, frame, stylesheet): whoever registers the resource runs JavaScript in this origin for every visitor."
+                : "The page links to it or loads it as media: whoever registers the resource controls what users reach or see (phishing, defacement, content spoofing).")
+                + "<br>To confirm, register the same name on " + Text.html(ref.service().name()) + " — only with authorisation, and release it afterwards.";
+        String fix = "Remove references to deprovisioned third-party resources, or re-claim the bucket / app. Serve scripts from origins you control and use Subresource Integrity.";
+        String bg = "Broken link hijacking: when a page loads or links to a third-party resource (bucket, hosted page, app) that was deleted, anyone can register it on the provider and serve their own content in its place.";
+        String name = "Broken link hijacking: " + (vuln ? "" : "possibly ") + "unclaimed " + ref.service().name() + " resource referenced";
+        return probe == null
+                ? Issues.issue(name, detail, fix, bg, page, sev, vuln ? AuditIssueConfidence.FIRM : AuditIssueConfidence.TENTATIVE, Issues.markResponse(page, ref.url()))
+                : Issues.issue(name, detail, fix, bg, page, sev, vuln ? AuditIssueConfidence.FIRM : AuditIssueConfidence.TENTATIVE, Issues.markResponse(page, ref.url()), probe);
+    }
+
     private final class Passive implements PassiveScanCheck {
         @Override public String checkName() { return "TakeoverWatch"; }
 
@@ -205,6 +286,11 @@ public class TakeoverWatchExtension implements BurpExtension {
 
         @Override
         public ResponseReceivedAction handleHttpResponseReceived(HttpResponseReceived resp) {
+            if (checkRefs != null && checkRefs.isSelected() && resp.toolSource().isFromTool(ToolType.PROXY)
+                    && (!scopeOnly.isSelected() || resp.initiatingRequest().isInScope()) && textual(resp)) {
+                HttpRequestResponse page = HttpRequestResponse.httpRequestResponse(resp.initiatingRequest(), resp);
+                Workers.run(api, pool, () -> checkReferences(page));
+            }
             if (auto != null && auto.isSelected() && resp.toolSource().isFromTool(ToolType.PROXY)) {
                 HttpRequest req = resp.initiatingRequest();
                 String host = req.httpService().host().toLowerCase();
@@ -215,6 +301,13 @@ public class TakeoverWatchExtension implements BurpExtension {
             }
             return ResponseReceivedAction.continueWith(resp);
         }
+    }
+
+    static boolean textual(burp.api.montoya.http.message.responses.HttpResponse r) {
+        var mt = r.mimeType();
+        return r.body().length() > 0 && (mt == burp.api.montoya.http.message.MimeType.HTML || mt == burp.api.montoya.http.message.MimeType.SCRIPT
+                || mt == burp.api.montoya.http.message.MimeType.CSS || mt == burp.api.montoya.http.message.MimeType.JSON
+                || mt == burp.api.montoya.http.message.MimeType.XML || mt == burp.api.montoya.http.message.MimeType.PLAIN_TEXT);
     }
 
     private final class Menu implements ContextMenuItemsProvider {
@@ -229,6 +322,16 @@ public class TakeoverWatchExtension implements BurpExtension {
                 JMenuItem it = new JMenuItem("TakeoverWatch: check host(s) " + Text.truncate(String.join(", ", hosts), 60));
                 it.addActionListener(e -> hosts.forEach(h -> Workers.run(api, pool, () -> check(h, null, true))));
                 items.add(it);
+            }
+            List<HttpRequestResponse> withResp = sel.stream().filter(Net::ok).toList();
+            if (!withResp.isEmpty()) {
+                JMenuItem bl = new JMenuItem("TakeoverWatch: check third-party resources referenced by selected response(s)");
+                bl.addActionListener(e -> Workers.run(api, pool, () -> {
+                    int f = 0;
+                    for (HttpRequestResponse rr : withResp) f += checkReferences(rr);
+                    api.logging().logToOutput("TakeoverWatch: " + f + " hijackable reference(s) in " + withResp.size() + " response(s).");
+                }));
+                items.add(bl);
             }
             JMenuItem all = new JMenuItem("TakeoverWatch: check every in-scope host in the site map");
             all.addActionListener(e -> Workers.run(api, pool, () -> {
