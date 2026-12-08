@@ -1,0 +1,144 @@
+<div align="center">
+
+# TakeoverWatch
+
+**Subdomain takeover detection inside Burp: CNAME chains, dangling records and unclaimed-service fingerprints for 35 providers.**
+
+[![build](https://github.com/BegdeBekir/TakeoverWatch/actions/workflows/build.yml/badge.svg)](https://github.com/BegdeBekir/TakeoverWatch/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/BegdeBekir/TakeoverWatch?label=release&color=orange)](https://github.com/BegdeBekir/TakeoverWatch/releases/latest)
+![Burp Suite](https://img.shields.io/badge/Burp%20Suite-Montoya%20API-FF6633)
+![Java](https://img.shields.io/badge/Java-17%2B-007396)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+[Features](#features) · [How it works](#how-it-works) · [Installation](#installation) · [Usage](#usage) · [Reported issues](#reported-issues) · [Build](#building-from-source)
+
+</div>
+
+---
+
+TakeoverWatch checks every host you touch for **subdomain takeover**: it follows the DNS **CNAME chain**, recognises
+records pointing to **35 takeover-prone services**, detects **dangling (NXDOMAIN) targets**, and matches the provider's
+"unclaimed resource" page. Hosts are checked automatically as they appear in Proxy, or in bulk from a pasted list.
+
+## Features
+
+- **35 services**: AWS S3, Google Cloud Storage, GitHub Pages, Heroku, Microsoft Azure (App Service, Traffic Manager, Blob, CDN, Front Door …), Shopify, Fastly, Ghost, Pantheon, Tumblr, WordPress.com, Zendesk, Surge.sh, Bitbucket, Netlify, Vercel, ReadMe, Webflow, Help Scout, Unbounce, Strikingly, Cargo, Agile CRM, Elastic Beanstalk, Kinsta, LaunchRock, ngrok, Smartling, Uberflip, YouTrack, Short.io, Canny, Gemfury, Frontify, Worksites.
+- **Real DNS resolution** of the full CNAME chain (system resolver or a DNS server of your choice, e.g. `1.1.1.1`).
+- **Verdicts**:
+  - `VULNERABLE` — provider CNAME **and** (unclaimed page **or** NXDOMAIN target)
+  - `LIKELY` — unclaimed page without a matching CNAME
+  - `POTENTIAL` — provider CNAME only, or a dangling CNAME to an unknown service
+- **Automatic** checking of new Proxy hosts, **bulk** host list, context menu for selected hosts or the **entire site map**.
+- Passive scanner check on unclaimed-resource pages.
+
+## How it works
+
+For each host the CNAME chain is resolved via JNDI DNS (2 s timeout). Each CNAME is matched against provider suffixes; the
+final target is checked for NXDOMAIN; the HTTP response (fetched if needed) is matched against provider fingerprints. Generic
+fingerprints (e.g. "Repository not found") only count when the CNAME confirms the provider.
+
+## Installation
+
+### Prebuilt JAR (recommended)
+
+1. Download **`TakeoverWatch.jar`** from the [latest release](https://github.com/BegdeBekir/TakeoverWatch/releases/latest).
+2. In Burp Suite open **Extensions → Installed → Add**.
+3. Set **Extension type** to **Java**, select the downloaded JAR and click **Next**.
+4. The extension loads without errors and a **TakeoverWatch** tab appears in Burp's main window.
+
+### Requirements
+
+- Burp Suite **Professional** or **Community Edition**, a recent release with the Montoya API (2025.x or newer recommended).
+- No extra libraries — the JAR is self-contained. Burp's bundled Java runtime is used.
+
+## Usage
+
+- Keep **Check every new host seen in Proxy** on and browse / spider the target.
+- Paste a subdomain list (e.g. from your recon tools) into **Hosts to check** → **Check these hosts**.
+- Right-click → **TakeoverWatch: check host(s)** or **check every host in the site map**.
+
+## Settings
+
+| Setting | Description |
+|---|---|
+| Check every new host seen in Proxy | Automatic mode |
+| In-scope only | Only scope hosts in automatic mode |
+| DNS server | Empty = system resolver, or an IP such as `1.1.1.1` |
+
+Settings are stored with Burp's extension preferences and survive restarts.
+
+## Reported issues
+
+| Issue | Severity |
+|---|---|
+| Subdomain takeover (*service*) | High (Firm) |
+| Subdomain takeover candidate (*service*) | Medium / Info |
+
+Every issue includes a full description, remediation advice and highlighted request/response evidence.
+
+## Burp Professional vs Community
+
+| Capability | Professional | Community |
+|---|:---:|:---:|
+| TakeoverWatch tab, context menu, results table | ✅ | ✅ |
+| Automatic (Proxy-driven) analysis | ✅ | ✅ |
+| Scanner checks & issues in the Dashboard / Target tab | ✅ | — |
+
+Community users get every result in the extension's own table — use *Export CSV* to keep them.
+
+## Building from source
+
+Requires a JDK **17 or newer** (`javac`, `jar` on `PATH`). Nothing else: the build script downloads the Montoya API from Maven Central,
+compiles, runs the self-tests and writes `build/TakeoverWatch.jar`.
+
+```bash
+git clone https://github.com/BegdeBekir/TakeoverWatch.git
+cd TakeoverWatch
+./build.sh          # Linux, macOS, Git Bash
+```
+
+```powershell
+.\build.ps1         # Windows PowerShell
+```
+
+The detection logic lives in plain Java classes that are covered by `src/test/java/.../SelfTest.java`; the same tests run in
+[GitHub Actions](https://github.com/BegdeBekir/TakeoverWatch/actions) on every push.
+
+### Project layout
+
+```
+src/main/java/com/begdebekir/burp/takeoverwatch/    extension + detection logic
+src/main/java/com/begdebekir/burp/common/   shared helpers (results table, issues, HTTP, similarity, JSON)
+src/test/java/                               dependency-free self-tests
+build.sh / build.ps1                         one-command build
+```
+
+## Part of the Burp extension arsenal
+
+| Extension | What it does |
+|---|---|
+| [AuthGuard](https://github.com/BegdeBekir/AuthGuard) | Autorize-style IDOR / broken access control detection |
+| [JWT-Forge](https://github.com/BegdeBekir/JWT-Forge) | JWT editor, cracker and automatic JWT attack scanner |
+| [OAuth-Auditor](https://github.com/BegdeBekir/OAuth-Auditor) | OAuth 2.0 / OIDC misconfiguration and redirect_uri bypass tester |
+| [ForbiddenBreaker](https://github.com/BegdeBekir/ForbiddenBreaker) | 401 / 403 access-restriction bypass tester |
+| [ReflectScope](https://github.com/BegdeBekir/ReflectScope) | Context-aware reflected input & XSS surface mapper |
+| [TemplateTrap](https://github.com/BegdeBekir/TemplateTrap) | SSTI detection and template-engine fingerprinting |
+| [SSRF-Hunter](https://github.com/BegdeBekir/SSRF-Hunter) | Out-of-band SSRF & open-redirect detection with Collaborator |
+| [ParamPhantom](https://github.com/BegdeBekir/ParamPhantom) | Hidden parameter discovery & mass assignment |
+| [HeaderHavoc](https://github.com/BegdeBekir/HeaderHavoc) | CORS misconfiguration & Host header injection scanner |
+| [CachePoison-Probe](https://github.com/BegdeBekir/CachePoison-Probe) | Web cache poisoning & web cache deception |
+| [RaceForge](https://github.com/BegdeBekir/RaceForge) | Race condition / TOCTOU tester (single-packet attack) |
+| [GraphQL-Raider](https://github.com/BegdeBekir/GraphQL-Raider) | GraphQL security testing & schema explorer |
+| [SecretSweep](https://github.com/BegdeBekir/SecretSweep) | Secrets, API keys & endpoint discovery in responses |
+| **TakeoverWatch** (this one) | Subdomain takeover detection (CNAME + fingerprints) |
+| [UploadBreaker](https://github.com/BegdeBekir/UploadBreaker) | File upload restriction bypass & RCE confirmation |
+
+## Legal disclaimer
+
+This tool is intended **only for authorised security testing** — penetration tests, bug bounty programmes within their scope, CTFs and
+your own applications. Sending attack traffic to systems you do not have explicit permission to test is illegal in most countries.
+The author accepts no liability for misuse or damage caused by this software.
+
+## License
+
+[MIT](LICENSE) © Bekir Begde

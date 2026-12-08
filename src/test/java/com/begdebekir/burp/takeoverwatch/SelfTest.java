@@ -1,0 +1,33 @@
+package com.begdebekir.burp.takeoverwatch;
+
+import com.begdebekir.burp.test.T;
+
+public class SelfTest {
+    public static void main(String[] args) {
+        T.eq("GitHub Pages CNAME", "GitHub Pages", Fingerprints.byCname("acme.github.io.").name());
+        T.eq("S3 website CNAME", "AWS S3", Fingerprints.byCname("assets.acme.com.s3-website-us-east-1.amazonaws.com").name());
+        T.eq("S3 CNAME", "AWS S3", Fingerprints.byCname("bucket.s3.amazonaws.com").name());
+        T.eq("Azure CNAME", "Microsoft Azure", Fingerprints.byCname("acme-prod.azurewebsites.net").name());
+        T.eq("Heroku CNAME", "Heroku", Fingerprints.byCname("shielded-sea-1234.herokuapp.com").name());
+        T.check("ELB is not S3", Fingerprints.byCname("my-lb-123.eu-west-1.elb.amazonaws.com") == null);
+        T.check("unknown CNAME", Fingerprints.byCname("edge.acme-cdn.net") == null);
+        T.check("lookalike domain is not GitHub", Fingerprints.byCname("notgithub.io") == null);
+
+        Fingerprints.Service gh = Fingerprints.byBody("<h1>404</h1><p>There isn't a GitHub Pages site here.</p>", null);
+        T.eq("GitHub body marker", "GitHub Pages", gh == null ? null : gh.name());
+        T.check("S3 body marker", Fingerprints.byBody("<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message></Error>", null) != null);
+        T.check("generic marker needs CNAME", Fingerprints.byBody("Repository not found", null) == null);
+        Fingerprints.Service bb = Fingerprints.byCname("acme.bitbucket.io");
+        T.check("generic marker with CNAME", Fingerprints.byBody("Repository not found", bb) == bb);
+        T.check("normal page", Fingerprints.byBody("<html>Welcome to ACME</html>", null) == null);
+
+        T.eq("CNAME + marker = VULNERABLE", Fingerprints.Verdict.VULNERABLE, Fingerprints.verdict(gh, false, gh));
+        T.eq("CNAME + NXDOMAIN = VULNERABLE", Fingerprints.Verdict.VULNERABLE, Fingerprints.verdict(Fingerprints.byCname("x.azurewebsites.net"), true, null));
+        T.eq("marker only = LIKELY", Fingerprints.Verdict.LIKELY, Fingerprints.verdict(null, false, gh));
+        T.eq("CNAME only = POTENTIAL", Fingerprints.Verdict.POTENTIAL, Fingerprints.verdict(gh, false, null));
+        T.eq("nothing = NONE", Fingerprints.Verdict.NONE, Fingerprints.verdict(null, false, null));
+        T.check("localhost resolves", Dns.resolves("localhost"));
+        T.check("35 services", Fingerprints.SERVICES.size() >= 35);
+        T.done();
+    }
+}
