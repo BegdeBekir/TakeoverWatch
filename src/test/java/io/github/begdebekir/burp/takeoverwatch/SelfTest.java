@@ -34,6 +34,9 @@ public class SelfTest {
         T.eq("provider url: system", "dns:", Dns.providerUrl(""));
         T.eq("provider url: list", "dns://1.1.1.1 dns://8.8.8.8", Dns.providerUrl(" 1.1.1.1, 8.8.8.8 "));
         T.check("public fallback resolvers configured", Dns.providerUrl(Dns.PUBLIC).split(" ").length == 3);
+        T.check("public fallback is opt-in (off by default)", !Dns.publicFallback);
+        T.check("without opt-in, never the public resolvers", !Dns.PUBLIC.equals(Dns.effectiveServer("")));
+        T.eq("configured server wins", "10.0.0.2", Dns.effectiveServer(" 10.0.0.2 "));
         T.done();
     }
 }

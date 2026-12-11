@@ -25,7 +25,8 @@ records pointing to **45 takeover-prone services**, detects **dangling (NXDOMAIN
 - **45 services**: AWS S3, Google Cloud Storage, GitHub Pages, Heroku, Microsoft Azure (App Service, Traffic Manager, Blob, CDN, Front Door …), Shopify, Fastly, Ghost, Pantheon, Tumblr, WordPress.com, Zendesk, Surge.sh, Bitbucket, Netlify, Vercel, ReadMe, Webflow, Help Scout, Unbounce, Strikingly, Cargo, Agile CRM, Elastic Beanstalk, Kinsta, LaunchRock, ngrok, Smartling, Uberflip, YouTrack, Short.io, Canny, Gemfury, Frontify, Worksites.
 - **Real DNS resolution** of the full CNAME chain (system resolver or a DNS server of your choice, e.g. `1.1.1.1`).
 - **NXDOMAIN-hijack proof**: many ISP / corporate resolvers answer non-existent names with an ad or search page, which hides dangling records.
-  TakeoverWatch detects this automatically and falls back to public resolvers (1.1.1.1, 8.8.8.8, 9.9.9.9), logging a warning once.
+  TakeoverWatch detects this and warns once. It never sends lookups elsewhere on its own: set a DNS server, or tick the opt-in
+  *Use public resolvers* option (off by default) to fall back to 1.1.1.1, 8.8.8.8 and 9.9.9.9.
 - **Verdicts**:
   - `VULNERABLE` — provider CNAME **and** (unclaimed page **or** NXDOMAIN target)
   - `LIKELY` — unclaimed page without a matching CNAME
@@ -79,6 +80,7 @@ fingerprints (e.g. "Repository not found") only count when the CNAME confirms th
 | Check every new host seen in Proxy | Automatic mode |
 | In-scope only | Only scope hosts in automatic mode |
 | DNS server | Empty = system resolver, or an IP such as `1.1.1.1` |
+| Use public resolvers if the system resolver hijacks NXDOMAIN | Opt-in fallback to 1.1.1.1 / 8.8.8.8 / 9.9.9.9 (default off) |
 | Check third-party buckets / pages referenced by proxied pages | Broken link hijacking check, one request per referenced resource (default on) |
 
 Settings are stored with Burp's extension preferences and survive restarts.
@@ -157,21 +159,21 @@ build.sh / build.ps1                         one-command build without Maven
 
 | Extension | What it does |
 |---|---|
-| [AuthGuard](https://github.com/BegdeBekir/AuthGuard) | Autorize-style IDOR / broken access control detection |
-| [JWT-Forge](https://github.com/BegdeBekir/JWT-Forge) | JWT editor, cracker and automatic JWT attack scanner |
-| [OAuth-Auditor](https://github.com/BegdeBekir/OAuth-Auditor) | OAuth 2.0 / OIDC misconfiguration and redirect_uri bypass tester |
-| [ForbiddenBreaker](https://github.com/BegdeBekir/ForbiddenBreaker) | 401 / 403 access-restriction bypass tester |
-| [ReflectScope](https://github.com/BegdeBekir/ReflectScope) | Context-aware reflected input & XSS surface mapper |
+| [WriteProof](https://github.com/BegdeBekir/WriteProof) | Verify broken access control on writes (POST/PUT/PATCH/DELETE) by reading the resource back |
+| [SessionLifecycle](https://github.com/BegdeBekir/SessionLifecycle) | Verify sessions/tokens die on logout, password change, expiry, fixation and refresh reuse |
+| [ScopeMatrix](https://github.com/BegdeBekir/ScopeMatrix) | Test if an API enforces OAuth token scope, audience, client and expiry (token × endpoint) |
+| [ForbiddenMapper](https://github.com/BegdeBekir/ForbiddenMapper) | Map the content behind a 401/403 and find children where access control is not enforced |
+| [InputTrail](https://github.com/BegdeBekir/InputTrail) | Map where an input resurfaces across the app: stored XSS and CSV injection sinks |
 | [TemplateTrap](https://github.com/BegdeBekir/TemplateTrap) | SSTI detection and template-engine fingerprinting |
-| [SSRF-Hunter](https://github.com/BegdeBekir/SSRF-Hunter) | Out-of-band SSRF & open-redirect detection with Collaborator |
-| [ParamPhantom](https://github.com/BegdeBekir/ParamPhantom) | Hidden parameter discovery & mass assignment |
-| [HeaderHavoc](https://github.com/BegdeBekir/HeaderHavoc) | CORS misconfiguration & Host header injection scanner |
-| [CachePoison-Probe](https://github.com/BegdeBekir/CachePoison-Probe) | Web cache poisoning & web cache deception |
-| [RaceForge](https://github.com/BegdeBekir/RaceForge) | Race condition / TOCTOU tester (single-packet attack) |
-| [GraphQL-Auditor](https://github.com/BegdeBekir/GraphQL-Auditor) | GraphQL security testing & schema explorer |
-| [SecretSweep](https://github.com/BegdeBekir/SecretSweep) | Secrets, API keys & endpoint discovery in responses |
+| [SSRF-Pivot](https://github.com/BegdeBekir/SSRF-Pivot) | Map what a confirmed SSRF can reach and test whether its URL filter is consistent |
+| [PropertyScope](https://github.com/BegdeBekir/PropertyScope) | Find over-exposed and mass-assignable JSON object properties (OWASP API3:2023) |
+| [ResetPoison](https://github.com/BegdeBekir/ResetPoison) | Prove password-reset link poisoning with Burp Collaborator, one host input at a time |
+| [CacheKey-Mapper](https://github.com/BegdeBekir/CacheKey-Mapper) | Map what a web cache keys on: params, query, path case, slash, Host port, headers, TTL |
+| [RaceForge](https://github.com/BegdeBekir/RaceForge) | Find race candidates, confirm races by state read-back, test attempt-limit bypass races |
+| [GraphQL-AccessMatrix](https://github.com/BegdeBekir/GraphQL-AccessMatrix) | Role-based access-control matrix for GraphQL operations, fields and Relay objects |
+| [ChunkHunter](https://github.com/BegdeBekir/ChunkHunter) | Find and read the SPA JavaScript chunks your browser never loaded (webpack, Vite, Next.js) |
 | **TakeoverWatch** (this one) | Subdomain takeover detection (CNAME + fingerprints) |
-| [UploadBreaker](https://github.com/BegdeBekir/UploadBreaker) | File upload restriction bypass & RCE confirmation |
+| [UploadExposure](https://github.com/BegdeBekir/UploadExposure) | Audit stored uploads: access control, predictable names, headers, EXIF, signed URLs |
 
 ## Legal disclaimer
 

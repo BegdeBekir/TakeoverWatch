@@ -53,6 +53,7 @@ public class TakeoverWatchExtension implements BurpExtension {
     private final AtomicInteger nr = new AtomicInteger();
     private JCheckBox scopeOnly;
     private JTextField dnsServer;
+    private JCheckBox publicFallback;
     private JTextArea hostList;
     private final Set<String> checked = ConcurrentHashMap.newKeySet();
     private final java.util.concurrent.atomic.AtomicBoolean warnedHijack = new java.util.concurrent.atomic.AtomicBoolean();
@@ -81,6 +82,13 @@ public class TakeoverWatchExtension implements BurpExtension {
         scopeOnly.addActionListener(e -> Ui.savePrefBool(api, "tw.scope", scopeOnly.isSelected()));
         dnsServer = new JTextField(Ui.pref(api, "tw.dns", ""), 12);
         dnsServer.setToolTipText("Empty = system resolver; or e.g. 1.1.1.1");
+        publicFallback = new JCheckBox("Use public resolvers (" + Dns.PUBLIC + ") if the system resolver hijacks NXDOMAIN", Ui.prefBool(api, "tw.publicdns", false));
+        publicFallback.setToolTipText("Off by default. When on and the system resolver answers non-existent names, DNS lookups are sent to public resolvers instead.");
+        Dns.setPublicFallback(publicFallback.isSelected());
+        publicFallback.addActionListener(e -> {
+            Ui.savePrefBool(api, "tw.publicdns", publicFallback.isSelected());
+            Dns.setPublicFallback(publicFallback.isSelected());
+        });
         hostList = Ui.area(5, "", Ui.mono(api));
         JButton check = Ui.button("Check these hosts", e -> {
             Ui.savePref(api, "tw.dns", dnsServer.getText());
@@ -104,7 +112,7 @@ public class TakeoverWatchExtension implements BurpExtension {
         top.add(Ui.header("TakeoverWatch — subdomain takeover detector",
                 "Follows each host's CNAME chain, flags records that point to " + Fingerprints.SERVICES.size()
                         + " takeover-prone services, detects dangling (NXDOMAIN) targets and \"unclaimed resource\" pages. Paste a subdomain list below to bulk-check."), BorderLayout.NORTH);
-        top.add(Ui.stack(Ui.row(auto, scopeOnly, new JLabel("DNS server:"), dnsServer), Ui.row(checkRefs),
+        top.add(Ui.stack(Ui.row(auto, scopeOnly, new JLabel("DNS server:"), dnsServer), Ui.row(publicFallback), Ui.row(checkRefs),
                 Ui.titled("Hosts to check (one per line)", Ui.scroll(hostList)), Ui.row(check)), BorderLayout.SOUTH);
         JPanel root = new JPanel(new BorderLayout());
         root.add(top, BorderLayout.NORTH);
@@ -130,7 +138,9 @@ public class TakeoverWatchExtension implements BurpExtension {
         String server = dnsServer == null ? "" : dnsServer.getText();
         boolean hostResolves = Dns.resolves(host, server);
         if (Dns.systemResolverHijacks() && warnedHijack.compareAndSet(false, true))
-            api.logging().logToOutput("TakeoverWatch: the system DNS resolver answers non-existent names (NXDOMAIN hijacking); using public resolvers " + Dns.PUBLIC + " instead.");
+            api.logging().logToOutput("TakeoverWatch: the system DNS resolver answers non-existent names (NXDOMAIN hijacking); "
+                    + (Dns.publicFallback ? "using public resolvers " + Dns.PUBLIC + " instead."
+                       : "dangling records may be missed. Set a DNS server or enable the public-resolver option in the TakeoverWatch tab."));
         HttpRequestResponse rr = response;
         if (rr == null && hostResolves) {
             rr = Net.send(api, HttpRequest.httpRequestFromUrl("https://" + host + "/"));

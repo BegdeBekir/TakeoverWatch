@@ -15,14 +15,19 @@ import java.util.List;
  * DNS lookups through the JDK's built-in DNS provider (no dependencies).
  * <p>
  * Every lookup of one check goes through the same resolver. Many ISP and corporate resolvers answer non-existent names
- * with an address (NXDOMAIN hijacking), which would hide dangling records; when the system resolver does that, lookups
- * fall back to public resolvers automatically.
+ * with an address (NXDOMAIN hijacking), which would hide dangling records. That is detected and reported; lookups only
+ * fall back to public resolvers when the user has explicitly enabled it (off by default, so no DNS traffic leaves the
+ * configured network path without consent).
  */
 public final class Dns {
     private Dns() {}
 
     static final String PUBLIC = "1.1.1.1 8.8.8.8 9.9.9.9";
     private static volatile Boolean systemHijacks;
+    /** Opt-in: use {@link #PUBLIC} when the system resolver hijacks NXDOMAIN. Off by default. */
+    static volatile boolean publicFallback;
+
+    public static void setPublicFallback(boolean on) { publicFallback = on; }
     private static volatile long hijackCheckedAt;
 
     public record Result(List<String> cnameChain, boolean finalTargetNxdomain, String error, String resolver) {
@@ -49,7 +54,7 @@ public final class Dns {
         return new InitialDirContext(env);
     }
 
-    /** The resolver to use: the configured one, or the system resolver unless it hijacks NXDOMAIN answers. */
+    /** The resolver to use: the configured one, else the system resolver (public resolvers only if opted in and it hijacks). */
     public static String effectiveServer(String configured) {
         if (configured != null && !configured.isBlank()) return configured.trim();
         if (systemHijacks == null || System.currentTimeMillis() - hijackCheckedAt > 600_000) {
@@ -71,7 +76,7 @@ public final class Dns {
             systemHijacks = hijack;
             hijackCheckedAt = System.currentTimeMillis();
         }
-        return systemHijacks ? PUBLIC : "";
+        return systemHijacks && publicFallback ? PUBLIC : "";
     }
 
     /** True when the system resolver was found to answer non-existent names. */
